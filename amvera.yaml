@@ -10,11 +10,11 @@ build:
   artifacts:
     '*': /
 run:
+  persistenceMount: /data
   scriptName: server.js
   scriptArguments: null
   nodeArguments: null
-  command: npm run start
-  persistenceMount: /data
-  containerPort: 80
+  command: null
+  containerPort: 3000
   singleton: true
   zeroDowntime: false
