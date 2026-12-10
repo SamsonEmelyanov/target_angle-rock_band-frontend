@@ -1,4 +1,5 @@
 import React , {useEffect , useState} from 'react';
+import {useDispatch, useSelector} from "react-redux";
 import MainPage from "../main-page/main-page";
 import {ShopPage, CartPage, ItemPage} from '../pages';
 import Footer from "../footer/";
@@ -23,6 +24,9 @@ import {getCurrentUser, getAllChatMessages} from "../util/APIUtils";
 import { DateTime } from 'luxon';
 import history from "../history";
 import './app.scss';
+import {AiChatWidget} from "../../ui/AiChatWidget";
+import {addedToCart, deleteFromCart, menuError, menuLoaded, menuRequested} from "../../actions";
+import RestoService from "../../services/resto-service";
 
 
 
@@ -32,7 +36,9 @@ const App = () => {
     const [currentUser , setCurrentUser] = useState( null);
     const [loading , setLoading] = useState( false);
     const [data, setData] = useState([{sender: null, senderImg: null, date: null, content: null, id: 1, type: null}]);
-    const  [message, setText] = useState("");
+    const [message, setText] = useState("");
+    const goods = useSelector(state => state.mainReducer)
+    const dispatch = useDispatch();
 
     useEffect(()=>{
         loadCurrentlyPostedMessages();
@@ -80,6 +86,55 @@ const App = () => {
             setLoading(false)
         });
     }
+
+    const handleUiCommand = (cmd) => {
+        switch (cmd.action) {
+            case 'NAVIGATE':
+                if (cmd.target) {
+                    history.push({
+                        pathname: cmd.target
+                    });
+                }
+                break;
+            case 'ITEM_ADD_TO_CART':
+                if (goods.menu && goods.menu.length) {
+                    cmd.params.items
+                        .forEach(item => {
+                            for(let i = 0; i < item.qtty; i++) {
+                                dispatch(addedToCart(item.id))
+                            }
+                        })
+                    return;
+                }
+                dispatch(menuRequested());
+                new RestoService().getMenuItems()
+                    .then(res => {
+                        console.log(res);
+                        dispatch(menuLoaded(res));
+                        cmd.params.items
+                            .forEach(item => {
+                                for(let i = 0; i < item.qtty; i++) {
+                                    dispatch(addedToCart(item.id))
+                                }
+                            })
+                    })
+                    .catch(() => dispatch(menuError()));
+                break;
+            case 'ITEM_REMOVE_FROM_CART':
+                if (goods.items && goods.items.length) {
+                    cmd.params.items
+                        .forEach(item => {
+                            if (goods.items.some(itm => itm.id === item.id)) {
+                                dispatch(deleteFromCart(item.id))
+                            }
+                        })
+                }
+                break;
+            default:
+                break;
+        }
+    };
+
     return (
         <Router history={history}>
         <div className="container main-background">
@@ -132,6 +187,10 @@ const App = () => {
                         const newItem = {...msg, date: DateTime.fromISO(msg.date).toString()}
                         setData([...data, newItem]);
                     }else return}}
+            />
+            <AiChatWidget
+                authToken={localStorage.getItem(ACCESS_TOKEN)}
+                onExecuteUiCommand={handleUiCommand}
             />
             <Footer/>
         </Router>
